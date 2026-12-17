@@ -1,0 +1,19 @@
+{
+  "name": "contexthalis",
+  "version": "0.2.2",
+  "description": "Your project, remembered. Save and recall project memory across AI conversations.",
+  "author": {
+    "name": "Contexthalis",
+    "email": "hello@contexthalis.com"
+  },
+  "homepage": "https://contexthalis.com",
+  "repository": "https://github.com/fullstackragab/contexthalis-mcp",
+  "license": "MIT",
+  "logo": "assets/icon.png",
+  "keywords": [
+    "mcp",
+    "memory",
+    "projects",
+    "context"
+  ]
+}

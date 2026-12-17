@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "contexthalis": {
+      "type": "http",
+      "url": "https://contexthalis.com/mcp"
+    }
+  }
+}

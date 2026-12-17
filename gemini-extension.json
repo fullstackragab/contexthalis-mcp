@@ -1,0 +1,10 @@
+{
+  "name": "contexthalis",
+  "version": "0.2.2",
+  "description": "Save project memory and continue across AI conversations.",
+  "mcpServers": {
+    "contexthalis": {
+      "httpUrl": "https://contexthalis.com/mcp"
+    }
+  }
+}
