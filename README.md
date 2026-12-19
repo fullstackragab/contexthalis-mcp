@@ -31,6 +31,8 @@ Configuration files and documentation are MIT licensed. Contexthalis trademarks 
 
 ## Registry and client links
 
+[![Listed on mcpservers.org](https://mcpservers.org/badge.svg)](https://mcpservers.org/servers/fullstackragab/contexthalis-mcp)
+
 [Add to Kiro](https://kiro.dev/launch/mcp/add?name=Contexthalis&config=%7B%22url%22%3A%22https%3A%2F%2Fcontexthalis.com%2Fmcp%22%2C%22disabled%22%3Afalse%2C%22autoApprove%22%3A%5B%5D%7D) · [Glama hosted connector](https://glama.ai/mcp/connectors/com.contexthalis/memory)
 
 The Glama page provides connection details and an MCP Inspector entry point; authenticated inspection needs your own OAuth consent. Listing is not a third-party security certification.
