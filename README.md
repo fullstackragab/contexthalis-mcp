@@ -44,8 +44,10 @@ npm install
 npm run build
 ```
 
-### Configure with Claude Desktop or Cursor
-Add the following entry to your MCP configuration file (`claude_desktop_config.json` or `.cursor/mcp.json`):
+### Configure with AI Clients (Cursor, Claude Desktop, OpenAI Codex, Windsurf)
+
+#### 1. Cursor / OpenAI Codex Desktop / Windsurf (`mcp.json`)
+Add the following entry to your MCP configuration file (`~/.cursor/mcp.json`, `~/.codeium/windsurf/mcp_config.json`, or via **Customize -> MCPs -> Add a Custom MCP Server** in Codex):
 
 ```json
 {
@@ -60,9 +62,20 @@ Add the following entry to your MCP configuration file (`claude_desktop_config.j
   }
 }
 ```
-*(By default, your local SQLite database is stored safely at `~/.contexthalis/memory.db`.)*
 
----
+#### 2. OpenAI Codex CLI (`~/.codex/config.toml`)
+Add the following block to your `config.toml`:
+
+```toml
+[mcp_servers.contexthalis]
+command = "node"
+args = ["/ABSOLUTE/PATH/TO/contexthalis-mcp/dist/index.js"]
+```
+
+#### 3. Claude Desktop (`claude_desktop_config.json`)
+Add the same `mcpServers` JSON block above into your `claude_desktop_config.json` file and restart Claude Desktop.
+
+*(By default, your local SQLite database is stored safely at `~/.contexthalis/memory.db`.)*
 
 ## Roadmap
 
