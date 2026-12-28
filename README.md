@@ -1,17 +1,17 @@
-# Contexthalis MCP Server (`contexthalis-mcp`)
+﻿# Contexthalis MCP Server (`contexthalis-mcp`)
 
 > **Switch agents. Never start over.**  
 > *Your Memory. Your Agents. Your Continuity.*
 
 **Contexthalis** is an independent, user-controlled memory layer for AI assistants and coding agents. Instead of re-explaining your project architecture, past decisions, and current progress every time you switch between **Claude**, **Cursor**, **ChatGPT**, or **Codex**, `contexthalis-mcp` provides a unified **Model Context Protocol (MCP)** server that keeps your context portable and persistent.
 
-🌐 **Website & Cloud Platform:** [contexthalis.com](https://contexthalis.com)
+ðŸŒ **Website & Cloud Platform:** [contexthalis.com](https://contexthalis.com)
 
 ---
 
 ## Core Principles
 
-1. **User-Owned Memory:** You own your context—not the AI vendor.
+1. **User-Owned Memory:** You own your contextâ€”not the AI vendor.
 2. **No Silent Scraping or Auto-Logging:** Conversations are never saved automatically. Agents only persist decisions and snapshots when you explicitly instruct or approve them.
 3. **Source-of-Truth Architecture:**
    - **Shared Read/Write Layer:** Projects, architectural decisions, and handoff snapshots live in Contexthalis so any connected agent can read and update them seamlessly.
@@ -20,7 +20,7 @@
 
 ---
 
-## Available MCP Tools (`v0.1.0`)
+## Available MCP Tools (`v0.2.0`)
 
 | Tool Name | Description |
 | :--- | :--- |
@@ -56,7 +56,8 @@ Add the following entry to your MCP configuration file (`~/.cursor/mcp.json`, `~
       "command": "node",
       "args": ["/ABSOLUTE/PATH/TO/contexthalis-mcp/dist/index.js"],
       "env": {
-        "CONTEXTHALIS_DB_PATH": "/OPTIONAL/CUSTOM/PATH/memory.db"
+        "CONTEXTHALIS_DB_PATH": "/OPTIONAL/CUSTOM/PATH/memory.db",
+        "CONTEXTHALIS_API_KEY": "OPTIONAL_CLOUD_API_KEY"
       }
     }
   }
@@ -79,10 +80,10 @@ Add the same `mcpServers` JSON block above into your `claude_desktop_config.json
 
 ## Roadmap
 
-- [x] **v0.1.0 — Local-First Core:** Native `node:sqlite` storage with `upsert_project`, `log_decision`, `save_snapshot`, and `get_project_context`.
-- [ ] **v0.2.0 — Hybrid Cloud Sync:** Optional synchronization with **Cloudflare D1** & **Workers** via `CONTEXTHALIS_API_KEY` for multi-device continuity.
-- [ ] **v0.3.0 — Read-Only Tasks & Activity Ledger:** Track external scheduled tasks across platforms and maintain an auditable `AI Activity Ledger`.
-- [ ] **v0.4.0 — Semantic Memory & Local Importer:** Vectorized context retrieval (`Cloudflare Vectorize`) and a CLI importer with interactive review before uploading.
+- [x] **v0.1.0 â€” Local-First Core:** Native `node:sqlite` storage with `upsert_project`, `log_decision`, `save_snapshot`, and `get_project_context`.
+- [ ] **v0.2.0 â€” Hybrid Cloud Sync:** Optional synchronization with **Cloudflare D1** & **Workers** via `CONTEXTHALIS_API_KEY` for multi-device continuity.
+- [ ] **v0.3.0 â€” Read-Only Tasks & Activity Ledger:** Track external scheduled tasks across platforms and maintain an auditable `AI Activity Ledger`.
+- [ ] **v0.4.0 â€” Semantic Memory & Local Importer:** Vectorized context retrieval (`Cloudflare Vectorize`) and a CLI importer with interactive review before uploading.
 
 ---
 
@@ -100,4 +101,5 @@ Contributions are welcome! Whether you want to add integration guides for other 
 
 ## License
 
-MIT License — see [LICENSE](./LICENSE) for details.
+MIT License â€” see [LICENSE](./LICENSE) for details.
+
