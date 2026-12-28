@@ -38,7 +38,7 @@
 
 ### Local Installation & Build
 ```bash
-git clone https://github.com
+git clone https://github.com/fullstackragab/contexthalis-mcp
 cd contexthalis-mcp
 npm install
 npm run build
