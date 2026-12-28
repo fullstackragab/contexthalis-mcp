@@ -28,6 +28,7 @@
 | `log_decision` | Record an architectural or product decision along with its rationale and the source agent (`Claude`, `Cursor`, etc.). |
 | `save_snapshot` | Save a structured handoff snapshot (current progress + exact next steps) before switching tools or hitting rate limits. |
 | `get_project_context` | Retrieve the project goal, latest snapshot, and recent decisions to resume work immediately in a new session. |
+| `export_project_markdown` | Export the goal, all decisions (newest first), and latest snapshot as Markdown text. No files are written. |
 
 ---
 
