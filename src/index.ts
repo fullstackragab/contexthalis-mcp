@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env node
+#!/usr/bin/env node
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
@@ -32,6 +32,7 @@ db.exec(`
     title TEXT NOT NULL,
     rationale TEXT NOT NULL,
     source_agent TEXT NOT NULL,
+    status TEXT DEFAULT 'active',
     created_at TEXT NOT NULL,
     FOREIGN KEY (project_slug) REFERENCES projects(slug)
   );
@@ -47,8 +48,58 @@ db.exec(`
   );
 `);
 
-async function cloudRequest(endpoint: string, method: "GET" | "POST", body?: unknown): Promise<{ ok: boolean; data?: any; error?: string }> {
-  if (!CLOUD_API_KEY) return { ok: false, error: "Local-only mode" };
+// Safe migration for existing v0.1.0/v0.2.0 local SQLite databases
+try {
+  db.exec(`ALTER TABLE decisions ADD COLUMN status TEXT DEFAULT 'active';`);
+} catch {
+  // Column already exists
+}
+
+const STOP_WORDS = new Set([
+  "the", "and", "for", "with", "use", "using", "adopt", "add", "set", "make",
+  "from", "into", "that", "this", "will", "should", "must", "based", "over",
+  "instead", "architecture", "system", "project", "layer", "data", "service"
+]);
+
+function extractKeywords(text: string): Set<string> {
+  const words = text
+    .toLowerCase()
+    .replace(/[^a-z0-9\u0600-\u06FF\s-]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length >= 3 && !STOP_WORDS.has(w));
+  return new Set(words);
+}
+
+interface DecisionRow {
+  id: number;
+  title: string;
+  rationale: string;
+  source_agent: string;
+  status: string;
+  created_at: string;
+}
+
+function findLocalConflicts(existing: DecisionRow[], newTitle: string, newRationale: string) {
+  const newTokens = extractKeywords(`${newTitle} ${newRationale}`);
+  if (newTokens.size === 0) return [];
+
+  const matches: Array<DecisionRow & { overlap_keywords: string[] }> = [];
+  for (const dec of existing) {
+    const oldTokens = extractKeywords(`${dec.title} ${dec.rationale}`);
+    const overlap = [...newTokens].filter((t) => oldTokens.has(t));
+    if (overlap.length >= 2 || (overlap.length === 1 && newTokens.size <= 3 && oldTokens.size <= 3)) {
+      matches.push({ ...dec, overlap_keywords: overlap });
+    }
+  }
+  return matches;
+}
+
+async function cloudRequest(
+  endpoint: string,
+  method: "GET" | "POST",
+  body?: unknown
+): Promise<{ ok: boolean; status: number; data?: any; error?: string }> {
+  if (!CLOUD_API_KEY) return { ok: false, status: 0, error: "Local-only mode" };
   try {
     const res = await fetch(`${CLOUD_API_URL}${endpoint}`, {
       method,
@@ -59,16 +110,18 @@ async function cloudRequest(endpoint: string, method: "GET" | "POST", body?: unk
       body: body ? JSON.stringify(body) : undefined,
     });
     const data = await res.json();
-    if (!res.ok) return { ok: false, error: (data as any)?.error || `HTTP ${res.status}` };
-    return { ok: true, data };
+    if (!res.ok) {
+      return { ok: false, status: res.status, data, error: (data as any)?.error || `HTTP ${res.status}` };
+    }
+    return { ok: true, status: res.status, data };
   } catch (err: any) {
-    return { ok: false, error: err?.message || "Network error" };
+    return { ok: false, status: 0, error: err?.message || "Network error" };
   }
 }
 
 const server = new McpServer({
   name: "contexthalis-mcp",
-  version: "0.2.0",
+  version: "0.3.0",
 });
 
 // Tool 1: Create or update a project
@@ -105,36 +158,113 @@ server.tool(
   }
 );
 
-// Tool 2: Log an architectural or product decision
+// Tool 2: Log an architectural or product decision with Pre-Commit Conflict Detection (v0.3.0)
 server.tool(
   "log_decision",
-  "Log an important technical or product decision with its rationale so other AI agents respect it.",
+  "Log an important technical or product decision. Performs pre-commit conflict detection against active decisions unless force=true or supersede_decision_id is provided.",
   {
     project_slug: z.string().describe("Project identifier"),
     title: z.string().describe("Short title of the decision"),
     rationale: z.string().describe("Why this decision was made and what alternatives were rejected"),
     source_agent: z.string().describe("Name of the AI tool logging this (e.g., 'Claude', 'Cursor', 'Codex')"),
+    force: z.boolean().optional().default(false).describe("Set to true only after user confirms keeping both decisions despite overlap"),
+    supersede_decision_id: z.number().int().optional().describe("ID of an existing active decision to mark as 'superseded' when replacing it with user approval"),
   },
-  async ({ project_slug, title, rationale, source_agent }) => {
+  async ({ project_slug, title, rationale, source_agent, force, supersede_decision_id }) => {
     const now = new Date().toISOString();
+
+    // 1. Pre-Commit Conflict Check (Local SQLite)
+    if (!force && !supersede_decision_id) {
+      const activeLocal = db
+        .prepare("SELECT id, title, rationale, source_agent, COALESCE(status, 'active') as status, created_at FROM decisions WHERE project_slug = ? AND COALESCE(status, 'active') = 'active' ORDER BY id DESC")
+        .all(project_slug) as unknown as DecisionRow[];
+
+      const conflicts = findLocalConflicts(activeLocal, title, rationale);
+      if (conflicts.length > 0) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify(
+                {
+                  conflict_detected: true,
+                  action_required:
+                    "STOP: Potential conflict detected with existing active decision(s). Present these conflicting decisions to the user and ask whether to: (1) supersede an existing decision by calling log_decision again with supersede_decision_id=<id>, (2) keep both by calling with force=true, or (3) cancel.",
+                  conflicting_decisions: conflicts,
+                },
+                null,
+                2
+              ),
+            },
+          ],
+        };
+      }
+    }
+
+    // 2. Check Cloud Conflict if API key is active
+    let cloudSyncNote = "Saved locally.";
+    if (CLOUD_API_KEY) {
+      const cloud = await cloudRequest("/v1/decisions", "POST", {
+        project_slug,
+        title,
+        rationale,
+        source_agent,
+        force: Boolean(force),
+        supersede_decision_id: supersede_decision_id || null,
+      });
+
+      if (cloud.status === 409 && cloud.data?.conflict_detected) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify(
+                {
+                  conflict_detected: true,
+                  source: "cloud",
+                  action_required:
+                    "STOP: Cloud conflict detected with existing active decision(s). Ask the user whether to supersede an existing decision ID (supersede_decision_id=<id>) or force commit (force=true).",
+                  conflicting_decisions: cloud.data.conflicting_decisions,
+                },
+                null,
+                2
+              ),
+            },
+          ],
+        };
+      }
+
+      cloudSyncNote = cloud.ok ? "Synced to Cloud." : `Saved locally (Cloud sync warning: ${cloud.error}).`;
+    }
+
+    // 3. Persist locally
     db.prepare(`
       INSERT OR IGNORE INTO projects (slug, name, goal, status, updated_at)
       VALUES (?, ?, 'Auto-created project context', 'active', ?)
     `).run(project_slug, project_slug, now);
 
-    db.prepare(`
-      INSERT INTO decisions (project_slug, title, rationale, source_agent, created_at)
-      VALUES (?, ?, ?, ?, ?)
-    `).run(project_slug, title, rationale, source_agent, now);
-
-    let syncNote = "Saved locally.";
-    if (CLOUD_API_KEY) {
-      const cloud = await cloudRequest("/v1/decisions", "POST", { project_slug, title, rationale, source_agent });
-      syncNote = cloud.ok ? "Synced to Cloud." : `Saved locally (Cloud sync warning: ${cloud.error}).`;
+    if (supersede_decision_id) {
+      db.prepare("UPDATE decisions SET status = 'superseded' WHERE project_slug = ? AND id = ?").run(
+        project_slug,
+        supersede_decision_id
+      );
     }
 
+    const res = db
+      .prepare(`
+        INSERT INTO decisions (project_slug, title, rationale, source_agent, status, created_at)
+        VALUES (?, ?, ?, ?, 'active', ?)
+      `)
+      .run(project_slug, title, rationale, source_agent, now);
+
+    const supersedeNote = supersede_decision_id ? ` (Superseded decision #${supersede_decision_id})` : "";
     return {
-      content: [{ type: "text", text: `Decision logged by ${source_agent} for '${project_slug}': ${title}. ${syncNote}` }],
+      content: [
+        {
+          type: "text",
+          text: `Decision #${res.lastInsertRowid} logged as ACTIVE by ${source_agent} for '${project_slug}': ${title}${supersedeNote}. ${cloudSyncNote}`,
+        },
+      ],
     };
   }
 );
@@ -173,10 +303,10 @@ server.tool(
   }
 );
 
-// Tool 4: Retrieve full project context (Cloud-first when API key is configured, with local fallback)
+// Tool 4: Retrieve full project context (separating active vs superseded decisions)
 server.tool(
   "get_project_context",
-  "Retrieve project goal, latest snapshot, and architectural decisions to resume work without starting over.",
+  "Retrieve project goal, latest snapshot, and active architectural decisions to resume work without starting over.",
   {
     project_slug: z.string().describe("Project identifier to load"),
   },
@@ -184,8 +314,26 @@ server.tool(
     if (CLOUD_API_KEY) {
       const cloud = await cloudRequest(`/v1/context/${encodeURIComponent(project_slug)}`, "GET");
       if (cloud.ok && cloud.data) {
+        const allDecisions = cloud.data.recent_decisions || [];
+        const activeDecisions = allDecisions.filter((d: any) => (d.status || "active") === "active");
+        const supersededDecisions = allDecisions.filter((d: any) => d.status === "superseded");
         return {
-          content: [{ type: "text", text: JSON.stringify({ source: "cloud", ...cloud.data }, null, 2) }],
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify(
+                {
+                  source: "cloud",
+                  project: cloud.data.project,
+                  latest_snapshot: cloud.data.latest_snapshot,
+                  active_decisions: activeDecisions,
+                  superseded_decisions: supersededDecisions,
+                },
+                null,
+                2
+              ),
+            },
+          ],
         };
       }
     }
@@ -209,16 +357,25 @@ server.tool(
       .prepare("SELECT * FROM project_snapshots WHERE project_slug = ? ORDER BY id DESC LIMIT 1")
       .get(project_slug) as any;
 
-    const decisions = db
-      .prepare("SELECT title, rationale, source_agent, created_at FROM decisions WHERE project_slug = ? ORDER BY id DESC LIMIT 10")
-      .all(project_slug) as any[];
+    const allDecisions = db
+      .prepare("SELECT id, title, rationale, source_agent, COALESCE(status, 'active') as status, created_at FROM decisions WHERE project_slug = ? ORDER BY id DESC LIMIT 15")
+      .all(project_slug) as unknown as DecisionRow[];
+
+    const activeDecisions = allDecisions.filter((d) => d.status === "active");
+    const supersededDecisions = allDecisions.filter((d) => d.status === "superseded");
 
     return {
       content: [
         {
           type: "text",
           text: JSON.stringify(
-            { source: "local", project, latest_snapshot: latestSnapshot || null, recent_decisions: decisions },
+            {
+              source: "local",
+              project,
+              latest_snapshot: latestSnapshot || null,
+              active_decisions: activeDecisions,
+              superseded_decisions: supersededDecisions,
+            },
             null,
             2
           ),
