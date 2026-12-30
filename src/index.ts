@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+﻿#!/usr/bin/env node
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
@@ -74,8 +74,15 @@ db.exec(`
     severity TEXT NOT NULL DEFAULT 'mandatory' CHECK (severity IN ('mandatory', 'advisory')),
     active INTEGER NOT NULL DEFAULT 1,
     created_at TEXT NOT NULL
+    CREATE TABLE IF NOT EXISTS personal_vault (
+    id TEXT PRIMARY KEY,
+    category TEXT NOT NULL,
+    security_level TEXT NOT NULL,
+    title TEXT NOT NULL,
+    content TEXT NOT NULL,
+    updated_at TEXT NOT NULL
   );
-`);
+`);;
 
 // Safe migration for existing v0.1/v0.2 local SQLite databases
 try {
@@ -143,7 +150,7 @@ async function cloudRequest(
 
 const server = new McpServer({
   name: "contexthalis-mcp",
-  version: "0.5.0",
+  version: "0.6.0",
 });
 
 // Tool 1: Add a global principle or guardrail
@@ -510,6 +517,99 @@ server.tool(
   }
 );
 
+// Tool 9: Save or update Personal Vault items (Smart CV Decomposition & Preferences)
+server.tool(
+  "save_personal_vault",
+  "Save or update structured personal/professional items (career_skills, career_experience, career_projects, education, contact, preferences, business) with security tiers (public, private).",
+  {
+    items: z.array(
+      z.object({
+        category: z.string().describe("Category: career_skills, career_experience, career_projects, education, contact, preferences, or business"),
+        security_level: z.enum(["public", "private"]).default("private").describe("public for career/CV info, private for contact/address/preferences"),
+        title: z.string().describe("Item label or title"),
+        content: z.string().describe("Structured details or value"),
+      })
+    ).min(1),
+    source_agent: z.string().default("MCP").describe("Name of the AI tool saving these items"),
+  },
+  async ({ items, source_agent }) => {
+    const now = new Date().toISOString();
+    for (const item of items) {
+      const cat = item.category.trim().toLowerCase();
+      const id = `${cat}:${item.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+      db.prepare(`
+        INSERT INTO personal_vault (id, category, security_level, title, content, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+          category = excluded.category, security_level = excluded.security_level,
+          title = excluded.title, content = excluded.content, updated_at = excluded.updated_at
+      `).run(id, cat, item.security_level, item.title.trim(), item.content.trim(), now);
+    }
+    logLocalActivity("", "VAULT_WRITE", `Saved/updated ${items.length} personal vault items`, source_agent, now);
+
+    let syncNote = "Saved locally.";
+    if (CLOUD_API_KEY) {
+      const cloud = await cloudRequest("/v1/vault/batch", "POST", { items, source_agent });
+      syncNote = cloud.ok ? "Encrypted & synced to Contexthalis Cloud." : `Saved locally (Cloud sync warning: ${cloud.error}).`;
+    }
+
+    return { content: [{ type: "text", text: `Saved ${items.length} item(s) to Personal Vault. ${syncNote}` }] };
+  }
+);
+
+// Tool 10: Retrieve Personal Vault items by category (Zero Auto-Injection & 3-Min Human Unlock for restricted)
+server.tool(
+  "get_personal_vault",
+  "Retrieve personal vault records for a specific category (e.g., career_skills, contact, preferences, identity). Restricted items return a 3-minute human approval link if locked.",
+  {
+    category: z.string().describe("Category to retrieve (e.g., career_skills, career_experience, contact, preferences, identity)"),
+  },
+  async ({ category }) => {
+    const cat = category.trim().toLowerCase();
+    if (CLOUD_API_KEY) {
+      const cloud = await cloudRequest(`/v1/vault/${encodeURIComponent(cat)}`, "GET");
+      if (cloud.status === 423 && cloud.data) {
+        return { content: [{ type: "text", text: JSON.stringify({ source: "cloud", ...cloud.data }, null, 2) }] };
+      }
+      if (cloud.ok && cloud.data) {
+        return { content: [{ type: "text", text: JSON.stringify({ source: "cloud", ...cloud.data }, null, 2) }] };
+      }
+    }
+
+    const rows = db.prepare("SELECT id, category, security_level, title, content, updated_at FROM personal_vault WHERE category = ?").all(cat);
+    const cats = db.prepare("SELECT DISTINCT category, security_level FROM personal_vault").all();
+    return { content: [{ type: "text", text: JSON.stringify({ source: "local", category: cat, items: rows, available_categories: cats }, null, 2) }] };
+  }
+);
+
+// Tool 11: Generate One-Time Secure Input URL for Restricted Data
+server.tool(
+  "request_secure_input",
+  "Generate a one-time browser input URL for storing highly sensitive/restricted data (e.g., passport, national ID, bank details) without exposing them in chat history.",
+  {
+    category: z.string().default("identity").describe("Restricted category name (default: identity)"),
+    source_agent: z.string().default("MCP").describe("Name of the AI tool requesting secure input"),
+  },
+  async ({ category, source_agent }) => {
+    if (!CLOUD_API_KEY) {
+      return { content: [{ type: "text", text: "One-time secure browser input requires CONTEXTHALIS_API_KEY cloud sync enabled." }] };
+    }
+    const cloud = await cloudRequest("/v1/vault/secure-token", "POST", { category, source_agent });
+    if (!cloud.ok || !cloud.data) {
+      return { content: [{ type: "text", text: `Failed to generate secure input link: ${cloud.error}` }] };
+    }
+    return {
+      content: [{
+        type: "text",
+        text: JSON.stringify({
+          instruction: "Share this one-time secure link with the user so they can enter their restricted information directly into the encrypted browser form.",
+          ...cloud.data,
+        }, null, 2),
+      }],
+    };
+  }
+);
+
 async function main() {
   const transport = new StdioServerTransport();
   await server.connect(transport);
@@ -519,3 +619,4 @@ main().catch((error) => {
   console.error("Fatal error in contexthalis-mcp:", error);
   process.exit(1);
 });
+
