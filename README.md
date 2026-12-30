@@ -74,7 +74,7 @@ args = ["/ABSOLUTE/PATH/TO/contexthalis-mcp/dist/index.js"]
 
 ---
 
-## Available MCP Tools (`v0.5.0`)
+## Available MCP Tools (`v0.6.0`)
 
 | Tool | Description |
 | :--- | :--- |
@@ -85,7 +85,11 @@ args = ["/ABSOLUTE/PATH/TO/contexthalis-mcp/dist/index.js"]
 | `save_snapshot` | Save a structured handoff summary and next steps before switching agents. |
 | `get_project_context` | Retrieve mandatory global guardrails, project goal, latest snapshot, active decisions, and superseded history in one call. |
 | `mirror_external_task` | Mirror read-only metadata for external scheduled tasks (e.g., ChatGPT tasks) with direct vendor links. |
+
 | `get_activity_ledger` | Inspect the auditable chronological log of all agent actions across projects. |
+| `save_personal_vault` | Save or update structured personal/professional records (`public` or `private` tiers) with smart CV decomposition. |
+| `get_personal_vault` | Retrieve personal vault records by category; `restricted` items require a 3-minute human browser unlock. |
+| `request_secure_input` | Generate a one-time encrypted browser input URL for storing `restricted` data without chat history exposure. |
 
 ---
 
@@ -96,6 +100,7 @@ args = ["/ABSOLUTE/PATH/TO/contexthalis-mcp/dist/index.js"]
 - [x] **v0.3.0 — Pre-Commit Conflict Detection:** Semantic overlap checks before logging decisions with `ACTIVE` vs. `SUPERSEDED` lifecycle management.
 - [x] **v0.4.0 — Read-Only External Tasks & Activity Ledger:** Mirror external scheduled tasks without sync conflicts and audit all agent mutations.
 - [x] **v0.5.0 — Global Principles & Guardrails:** Account-wide constitution auto-injected into every project recall across all connected AI agents.
+- [x] **v0.6.0 — Personal Vault MCP:** Tiered identity & career vault (`public`, `private`, `restricted`) with `AES-GCM` encryption, smart CV decomposition, and 3-minute human-in-the-loop unlock links.
 
 ---
 
@@ -106,6 +111,7 @@ Contributions are welcome! Check out [CONTRIBUTING.md](CONTRIBUTING.md) and look
 ## License
 
 MIT © [Abdelfattah Ragab](https://github.com)
+
 
 
 
