@@ -7,7 +7,7 @@
 [![License: MIT](https://shields.io)](https://opensource.org)
 [![Node.js](https://shields.io)](https://nodejs.org)
 [![MCP Compatible](https://shields.io)](https://modelcontextprotocol.io)
-[![Glama MCP Server](https://glama.ai)](https://glama.ai)
+[![Glama MCP Server](https://glama.ai)](https://glama.ai)](https://glama.ai)
 
 ---
 
@@ -106,4 +106,5 @@ Contributions are welcome! Check out [CONTRIBUTING.md](CONTRIBUTING.md) and look
 ## License
 
 MIT © [Abdelfattah Ragab](https://github.com)
+
 
