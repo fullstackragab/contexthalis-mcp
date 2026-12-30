@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env node
+#!/usr/bin/env node
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
@@ -219,7 +219,7 @@ async function cloudRequest(
 
 const server = new McpServer({
   name: "contexthalis-mcp",
-  version: "0.6.0",
+  version: "0.7.0",
 });
 
 // Tool 1: Add a global principle or guardrail
@@ -676,6 +676,33 @@ server.tool(
         }, null, 2),
       }],
     };
+  }
+);
+
+// Tool 12: Universal Search across Projects, Decisions, Snapshots, Guardrails & Vault
+server.tool(
+  "search_memory",
+  "Search by keyword across all projects, architectural decisions, handoff snapshots, global guardrails, and non-restricted personal vault records.",
+  {
+    query: z.string().min(1).describe("Keyword or phrase to search for (Arabic or English)"),
+  },
+  async ({ query }) => {
+    const q = query.trim();
+    if (CLOUD_API_KEY) {
+      const cloud = await cloudRequest(`/v1/search?q=${encodeURIComponent(q)}`, "GET");
+      if (cloud.ok && cloud.data) {
+        return { content: [{ type: "text", text: JSON.stringify({ source: "cloud", ...cloud.data }, null, 2) }] };
+      }
+    }
+
+    const like = `%${q}%`;
+    const projects = db.prepare("SELECT slug, name, goal, status, updated_at FROM projects WHERE name LIKE ? OR goal LIKE ? OR slug LIKE ? LIMIT 10").all(like, like, like);
+    const decisions = db.prepare("SELECT id, project_slug, title, rationale, source_agent, status, created_at FROM decisions WHERE title LIKE ? OR rationale LIKE ? ORDER BY id DESC LIMIT 15").all(like, like);
+    const snapshots = db.prepare("SELECT project_slug, summary, next_steps, source_agent, created_at FROM project_snapshots WHERE summary LIKE ? OR next_steps LIKE ? ORDER BY id DESC LIMIT 10").all(like, like);
+    const principles = db.prepare("SELECT id, title, rule, severity, created_at FROM global_principles WHERE active = 1 AND (title LIKE ? OR rule LIKE ?) LIMIT 10").all(like, like);
+    const vault_matches = db.prepare("SELECT id, category, security_level, title, content, updated_at FROM personal_vault WHERE security_level != 'restricted' AND (title LIKE ? OR content LIKE ? OR category LIKE ?) LIMIT 10").all(like, like, like);
+
+    return { content: [{ type: "text", text: JSON.stringify({ source: "local", query: q, projects, decisions, snapshots, principles, vault_matches }, null, 2) }] };
   }
 );
 
