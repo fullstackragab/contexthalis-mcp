@@ -29,11 +29,11 @@ async function startServer(t) {
 test("get_project_context distinguishes an empty database from an unknown project", async (t) => {
   const { call } = await startServer(t);
   const emptyRes = await call("get_project_context", { project_slug: "missing" });
-  assert.match(emptyRes, /No projects found|not found/i);
+  assert.match(emptyRes, /No projects stored|not found/i);
 
   await call("upsert_project", { slug: "docs", name: "Docs", goal: "Write tutorials" });
   const unknownRes = await call("get_project_context", { project_slug: "missing" });
-  assert.match(unknownRes, /not found.*docs/i);
+  assert.match(unknownRes, /not found[\s\S]*docs/i);
 });
 
 test("upsert_project applies defaults and updates the same slug", async (t) => {
@@ -120,4 +120,5 @@ test("global principles are auto-injected into get_project_context", async (t) =
   assert.equal(res.mandatory_global_principles.length, 1);
   assert.equal(res.mandatory_global_principles[0].title, "Visual Inspection Gate");
 });
+
 
