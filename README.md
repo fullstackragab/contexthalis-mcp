@@ -3,11 +3,11 @@
 > **Switch agents. Never start over.**  
 > An independent, user-controlled memory & guardrails layer for AI coding assistants and agents—built on a **Source-of-Truth** architecture.
 
-[![CI](https://github.com/actions/workflows/ci.yml/badge.svg)](https://github.com/actions/workflows/ci.yml)
-[![License: MIT](https://shields.io/License-MIT-blue.svg)](https://opensource.org)
-[![Node.js](https://shields.io/Node.js-22%2B-green.svg)](https://nodejs.org)
-[![MCP Compatible](https://shields.io/MCP-Compatible-purple.svg)](https://modelcontextprotocol.io)
-[![Glama MCP Server](https://glama.ai/badges/score.svg)](https://glama.ai)
+[![CI](https://https://github.com/actions/workflows/ci.yml/badge.svg)](https://https://github.com/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org)
+[![Node.js](https://img.shields.io/badge/Node.js-22%2B-green.svg)](https://nodejs.org)
+[![MCP Compatible](https://img.shields.io/badge/MCP-Compatible-purple.svg)](https://modelcontextprotocol.io)
+[![Glama MCP Server](https://glama.ai/mcp/servers/fullstackragab/contexthalis-mcp/badges/score.svg)](https://glama.ai/mcp/servers/fullstackragab/contexthalis-mcp)
 
 ---
 
