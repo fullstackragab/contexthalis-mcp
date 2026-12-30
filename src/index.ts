@@ -71,10 +71,12 @@ db.exec(`
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     title TEXT NOT NULL,
     rule TEXT NOT NULL,
-    severity TEXT NOT NULL DEFAULT 'mandatory' CHECK (severity IN ('mandatory', 'advisory')),
-    active INTEGER NOT NULL DEFAULT 1,
+    severity TEXT DEFAULT 'mandatory',
+    active INTEGER DEFAULT 1,
     created_at TEXT NOT NULL
-    CREATE TABLE IF NOT EXISTS personal_vault (
+  );
+
+  CREATE TABLE IF NOT EXISTS personal_vault (
     id TEXT PRIMARY KEY,
     category TEXT NOT NULL,
     security_level TEXT NOT NULL,
@@ -86,7 +88,74 @@ db.exec(`
 
 // Safe migration for existing v0.1/v0.2 local SQLite databases
 try {
-  db.exec(`ALTER TABLE decisions ADD COLUMN status TEXT DEFAULT 'active';`);
+  db.exec(`
+  CREATE TABLE IF NOT EXISTS projects (
+    slug TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    goal TEXT NOT NULL,
+    status TEXT DEFAULT 'active',
+    updated_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS decisions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_slug TEXT NOT NULL,
+    title TEXT NOT NULL,
+    rationale TEXT NOT NULL,
+    source_agent TEXT NOT NULL,
+    status TEXT DEFAULT 'active',
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (project_slug) REFERENCES projects(slug)
+  );
+
+  CREATE TABLE IF NOT EXISTS project_snapshots (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_slug TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    next_steps TEXT NOT NULL,
+    source_agent TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (project_slug) REFERENCES projects(slug)
+  );
+
+  CREATE TABLE IF NOT EXISTS external_tasks (
+    task_id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    vendor TEXT NOT NULL,
+    schedule TEXT NOT NULL,
+    status TEXT DEFAULT 'active',
+    vendor_url TEXT DEFAULT '',
+    last_run_summary TEXT DEFAULT '',
+    updated_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS activity_ledger (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_slug TEXT DEFAULT '',
+    action TEXT NOT NULL,
+    detail TEXT NOT NULL,
+    source_agent TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS global_principles (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    rule TEXT NOT NULL,
+    severity TEXT DEFAULT 'mandatory',
+    active INTEGER DEFAULT 1,
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS personal_vault (
+    id TEXT PRIMARY KEY,
+    category TEXT NOT NULL,
+    security_level TEXT NOT NULL,
+    title TEXT NOT NULL,
+    content TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+`);
 } catch {
   // Column already exists
 }
@@ -687,6 +756,7 @@ main().catch((error) => {
   console.error("Fatal error in contexthalis-mcp:", error);
   process.exit(1);
 });
+
 
 
 
