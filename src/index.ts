@@ -66,6 +66,15 @@ db.exec(`
     source_agent TEXT NOT NULL,
     created_at TEXT NOT NULL
   );
+
+  CREATE TABLE IF NOT EXISTS global_principles (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    rule TEXT NOT NULL,
+    severity TEXT NOT NULL DEFAULT 'mandatory' CHECK (severity IN ('mandatory', 'advisory')),
+    active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL
+  );
 `);
 
 // Safe migration for existing v0.1/v0.2 local SQLite databases
@@ -134,8 +143,46 @@ async function cloudRequest(
 
 const server = new McpServer({
   name: "contexthalis-mcp",
-  version: "0.4.0",
+  version: "0.5.0",
 });
+
+// Tool 1: Add a global principle or guardrail
+server.tool(
+  "add_global_principle",
+  "Add a rule that applies across all projects and agents.",
+  {
+    title: z.string().min(1).max(200),
+    rule: z.string().min(1).max(5000),
+    severity: z.enum(["mandatory", "advisory"]).default("mandatory"),
+    source_agent: z.string().default("MCP Client"),
+  },
+  async ({ title, rule, severity, source_agent }) => {
+    const now = new Date().toISOString();
+    const result = db.prepare("INSERT INTO global_principles (title, rule, severity, active, created_at) VALUES (?, ?, ?, 1, ?)").run(title.trim(), rule.trim(), severity, now);
+    logLocalActivity("", "ADD_GLOBAL_PRINCIPLE", `[${severity}] ${title.trim()}`, source_agent);
+    let syncNote = "Saved locally (SQLite).";
+    if (CLOUD_API_KEY) {
+      const cloud = await cloudRequest("/v1/principles", "POST", { title: title.trim(), rule: rule.trim(), severity, source_agent });
+      syncNote = cloud.ok ? "Synced to Contexthalis Cloud (D1)." : `Cloud sync warning: ${cloud.error}`;
+    }
+    return { content: [{ type: "text", text: `Global principle #${result.lastInsertRowid} added. ${syncNote}` }] };
+  }
+);
+
+// Tool 2: Retrieve active global principles
+server.tool(
+  "get_global_principles",
+  "Get active global principles and guardrails, preferring the cloud copy when available.",
+  {},
+  async () => {
+    if (CLOUD_API_KEY) {
+      const cloud = await cloudRequest("/v1/principles", "GET");
+      if (cloud.ok && cloud.data) return { content: [{ type: "text", text: JSON.stringify({ source: "cloud", ...cloud.data }, null, 2) }] };
+    }
+    const principles = db.prepare("SELECT id, title, rule, severity, created_at FROM global_principles WHERE active = 1 ORDER BY id ASC").all();
+    return { content: [{ type: "text", text: JSON.stringify({ source: "local", principles }, null, 2) }] };
+  }
+);
 
 // Tool 1: Create or update a project
 server.tool(
@@ -323,11 +370,12 @@ server.tool(
     project_slug: z.string().describe("Project identifier to load"),
   },
   async ({ project_slug }) => {
+    const localPrinciples = db.prepare("SELECT id, title, rule, severity, created_at FROM global_principles WHERE active = 1 ORDER BY id ASC").all();
     if (CLOUD_API_KEY) {
       const cloud = await cloudRequest(`/v1/context/${encodeURIComponent(project_slug)}`, "GET");
       if (cloud.ok && cloud.data) {
         return {
-          content: [{ type: "text", text: JSON.stringify({ source: "cloud", ...cloud.data }, null, 2) }],
+          content: [{ type: "text", text: JSON.stringify({ source: "cloud", ...cloud.data, mandatory_global_principles: cloud.data.mandatory_global_principles || localPrinciples }, null, 2) }],
         };
       }
     }
@@ -341,7 +389,7 @@ server.tool(
             type: "text",
             text: allProjects.length
               ? `Project '${project_slug}' not found. Available projects: ${allProjects.map((p) => p.slug).join(", ")}`
-              : "No projects stored in Contexthalis memory yet.",
+              : JSON.stringify({ mandatory_global_principles: localPrinciples, message: "No projects stored in Contexthalis memory yet." }, null, 2),
           },
         ],
       };
@@ -368,6 +416,7 @@ server.tool(
           text: JSON.stringify(
             {
               source: "local",
+              mandatory_global_principles: localPrinciples,
               project,
               latest_snapshot: latestSnapshot || null,
               recent_decisions: decisions,
