@@ -81,8 +81,15 @@ db.exec(`
     title TEXT NOT NULL,
     content TEXT NOT NULL,
     updated_at TEXT NOT NULL
+    CREATE TABLE IF NOT EXISTS personal_vault (
+    id TEXT PRIMARY KEY,
+    category TEXT NOT NULL,
+    security_level TEXT NOT NULL,
+    title TEXT NOT NULL,
+    content TEXT NOT NULL,
+    updated_at TEXT NOT NULL
   );
-`);;
+`);;;
 
 // Safe migration for existing v0.1/v0.2 local SQLite databases
 try {
@@ -610,6 +617,74 @@ server.tool(
   }
 );
 
+server.tool(
+  "save_personal_vault",
+  "Save or update structured personal/professional items (career_skills, career_experience, career_projects, education, contact, preferences, business) with security tiers (public, private).",
+  {
+    items: z.array(
+      z.object({
+        category: z.string(),
+        security_level: z.enum(["public", "private"]).default("private"),
+        title: z.string(),
+        content: z.string(),
+      })
+    ).min(1),
+    source_agent: z.string().default("MCP"),
+  },
+  async ({ items, source_agent }) => {
+    const now = new Date().toISOString();
+    for (const item of items) {
+      const cat = item.category.trim().toLowerCase();
+      const id = `${cat}:${item.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+      db.prepare(`
+        INSERT INTO personal_vault (id, category, security_level, title, content, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+          category = excluded.category, security_level = excluded.security_level,
+          title = excluded.title, content = excluded.content, updated_at = excluded.updated_at
+      `).run(id, cat, item.security_level, item.title.trim(), item.content.trim(), now);
+    }
+    logLocalActivity("", "VAULT_WRITE", `Saved/updated ${items.length} personal vault items`, source_agent, now);
+
+    let syncNote = "Saved locally.";
+    if (CLOUD_API_KEY) {
+      const cloud = await cloudRequest("/v1/vault/batch", "POST", { items, source_agent });
+      syncNote = cloud.ok ? "Encrypted & synced to Contexthalis Cloud." : `Saved locally (Cloud sync warning: ${cloud.error}).`;
+    }
+    return { content: [{ type: "text", text: `Saved ${items.length} item(s) to Personal Vault. ${syncNote}` }] };
+  }
+);
+
+server.tool(
+  "get_personal_vault",
+  "Retrieve personal vault records for a specific category. Restricted items return a 3-minute human approval link if locked.",
+  { category: z.string() },
+  async ({ category }) => {
+    const cat = category.trim().toLowerCase();
+    if (CLOUD_API_KEY) {
+      const cloud = await cloudRequest(`/v1/vault/${encodeURIComponent(cat)}`, "GET");
+      if ((cloud.status === 423 || cloud.ok) && cloud.data) {
+        return { content: [{ type: "text", text: JSON.stringify({ source: "cloud", ...cloud.data }, null, 2) }] };
+      }
+    }
+    const rows = db.prepare("SELECT id, category, security_level, title, content, updated_at FROM personal_vault WHERE category = ?").all(cat);
+    const cats = db.prepare("SELECT DISTINCT category, security_level FROM personal_vault").all();
+    return { content: [{ type: "text", text: JSON.stringify({ source: "local", category: cat, items: rows, available_categories: cats }, null, 2) }] };
+  }
+);
+
+server.tool(
+  "request_secure_input",
+  "Generate a one-time browser input URL for storing highly sensitive/restricted data without exposing them in chat history.",
+  { category: z.string().default("identity"), source_agent: z.string().default("MCP") },
+  async ({ category, source_agent }) => {
+    if (!CLOUD_API_KEY) return { content: [{ type: "text", text: "Requires CONTEXTHALIS_API_KEY cloud sync enabled." }] };
+    const cloud = await cloudRequest("/v1/vault/secure-token", "POST", { category, source_agent });
+    if (!cloud.ok || !cloud.data) return { content: [{ type: "text", text: `Failed: ${cloud.error}` }] };
+    return { content: [{ type: "text", text: JSON.stringify({ instruction: "Share this one-time secure link with the user.", ...cloud.data }, null, 2) }] };
+  }
+);
+
 async function main() {
   const transport = new StdioServerTransport();
   await server.connect(transport);
@@ -619,4 +694,6 @@ main().catch((error) => {
   console.error("Fatal error in contexthalis-mcp:", error);
   process.exit(1);
 });
+
+
 
