@@ -545,7 +545,7 @@ server.tool(
           title = excluded.title, content = excluded.content, updated_at = excluded.updated_at
       `).run(id, cat, item.security_level, item.title.trim(), item.content.trim(), now);
     }
-    logLocalActivity("", "VAULT_WRITE", `Saved/updated ${items.length} personal vault items`, source_agent, now);
+    logLocalActivity("", "VAULT_WRITE", `Saved/updated ${items.length} personal vault items`, source_agent);
 
     let syncNote = "Saved locally.";
     if (CLOUD_API_KEY) {
@@ -687,5 +687,6 @@ main().catch((error) => {
   console.error("Fatal error in contexthalis-mcp:", error);
   process.exit(1);
 });
+
 
 
