@@ -84,6 +84,7 @@ args = ["/ABSOLUTE/PATH/TO/contexthalis-mcp/dist/index.js"]
 | `log_decision` | Record a technical decision with rationale, pre-commit conflict detection, and `ACTIVE` / `SUPERSEDED` lifecycle tracking. |
 | `save_snapshot` | Save a structured handoff summary and next steps before switching agents. |
 | `get_project_context` | Retrieve mandatory global guardrails, project goal, latest snapshot, active decisions, and superseded history in one call. |
+| `export_project_markdown` | Export the locally stored goal, all decisions (including their status, newest first), and latest snapshot as Markdown text. No files are written. |
 | `mirror_external_task` | Mirror read-only metadata for external scheduled tasks (e.g., ChatGPT tasks) with direct vendor links. |
 | `get_activity_ledger` | Inspect the auditable chronological log of all agent actions across projects. |
 | `save_personal_vault` | Save or update structured personal/professional records (`public` or `private` tiers) with smart CV decomposition. |

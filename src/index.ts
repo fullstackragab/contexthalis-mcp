@@ -586,6 +586,61 @@ server.tool(
   }
 );
 
+// Tool 7: Export a readable, read-only project summary
+server.tool(
+  "export_project_markdown",
+  "Export a project's locally stored goal, decision history, and latest snapshot as Markdown text.",
+  {
+    project_slug: z.string().describe("Project identifier to export"),
+  },
+  async ({ project_slug }) => {
+    const project = db.prepare("SELECT name, goal, status FROM projects WHERE slug = ?").get(project_slug);
+    if (!project) {
+      return {
+        content: [{ type: "text", text: `Project '${project_slug}' not found.` }],
+      };
+    }
+
+    const decisions = db
+      .prepare("SELECT title, rationale, source_agent, COALESCE(status, 'active') AS status, created_at FROM decisions WHERE project_slug = ? ORDER BY id DESC")
+      .all(project_slug);
+    const latestSnapshot = db
+      .prepare("SELECT summary, next_steps, source_agent, created_at FROM project_snapshots WHERE project_slug = ? ORDER BY id DESC LIMIT 1")
+      .get(project_slug);
+
+    const sections = [
+      `# ${project.name}`,
+      `**Project:** ${project_slug}\n**Status:** ${project.status}`,
+      `## Goal\n\n${project.goal}`,
+      "## Decisions",
+    ];
+    if (decisions.length === 0) {
+      sections.push("No decisions recorded.");
+    } else {
+      for (const decision of decisions) {
+        sections.push(
+          `### ${decision.title}\n\n` +
+            `*Status: ${decision.status}. Recorded by ${decision.source_agent} on ${decision.created_at}.*\n\n` +
+            decision.rationale
+        );
+      }
+    }
+    sections.push("## Latest snapshot");
+    if (latestSnapshot) {
+      sections.push(
+        `*Recorded by ${latestSnapshot.source_agent} on ${latestSnapshot.created_at}.*\n\n` +
+          `### Summary\n\n${latestSnapshot.summary}\n\n` +
+          `### Next steps\n\n${latestSnapshot.next_steps}`
+      );
+    } else {
+      sections.push("No snapshots recorded.");
+    }
+    return {
+      content: [{ type: "text", text: sections.join("\n\n") + "\n" }],
+    };
+  }
+);
+
 // Tool 9: Save or update Personal Vault items (Smart CV Decomposition & Preferences)
 server.tool(
   "save_personal_vault",
