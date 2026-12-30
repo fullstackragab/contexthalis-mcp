@@ -3,6 +3,7 @@
 > **Switch agents. Never start over.**  
 > An independent, user-controlled memory & guardrails layer for AI coding assistants and agents—built on a **Source-of-Truth** architecture.
 
+[![CI](https://github.com)](https://github.com)
 [![License: MIT](https://shields.io)](https://opensource.org)
 [![Node.js](https://shields.io)](https://nodejs.org)
 [![MCP Compatible](https://shields.io)](https://modelcontextprotocol.io)
@@ -105,3 +106,4 @@ Contributions are welcome! Check out [CONTRIBUTING.md](CONTRIBUTING.md) and look
 ## License
 
 MIT © [Abdelfattah Ragab](https://github.com)
+
