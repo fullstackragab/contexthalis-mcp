@@ -509,7 +509,7 @@ server.tool(
 
 // Tool 5: Mirror a Read-Only External Scheduled Task (Layer 2)
 server.tool(
-  "mirror_external_task",
+  "mirror_scheduled_task",
   "Mirror a read-only external scheduled task (e.g. from ChatGPT or cron jobs) into Contexthalis for unified cross-tool visibility without vendor sync conflicts.",
   {
     task_id: z.string().describe("Unique identifier for the external task (e.g., 'chatgpt-daily-ai-digest')"),

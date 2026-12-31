@@ -59,7 +59,7 @@ Run locally with zero-dependency `node:sqlite` (works offline) and optionally sy
 | `save_personal_vault` | Save or update structured personal/professional records (`public` or `private` tiers). |
 | `get_personal_vault` | Retrieve personal vault records by category; `restricted` items require a 3-minute human unlock link. |
 | `request_secure_input` | Generate a one-time encrypted browser input URL for storing `restricted` data without chat exposure. |
-| `mirror_external_task` | Mirror read-only metadata for external scheduled tasks with direct vendor links. |
+| `mirror_scheduled_task` | Mirror read-only metadata for external scheduled tasks with direct vendor links. |
 | `get_activity_ledger` | Inspect the auditable chronological log of all agent actions and security events. |
 | `search_memory` | Search by keyword across projects, decisions, snapshots, guardrails, and non-restricted vault items. |
 
