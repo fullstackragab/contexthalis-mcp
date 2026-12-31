@@ -219,7 +219,7 @@ async function cloudRequest(
 
 const server = new McpServer({
   name: "contexthalis-mcp",
-  version: "0.9.0",
+  version: "1.0.0",
 });
 
 // Tool 1: Add a global principle or guardrail
