@@ -11,7 +11,7 @@ Contexthalis is a unified **Personal & Engineering Context Engine** built on the
 Connect directly from **ChatGPT Desktop**, **Claude Web/Mobile**, or **Cursor** without installing Node.js or running a local process:
 1. Create a free account at **[https://contexthalis.com](https://contexthalis.com)** and generate an API key in **Account -> API Keys**.
 2. Add a **Streamable HTTP** MCP server in your AI client:
-   - **URL:** `https://contexthalis.com`
+   - **URL:** `https://contexthalis.com/mcp`
    - **Header:** `Authorization: Bearer <YOUR_API_KEY>`
 
 ### Option 2: Local-First + Hybrid Cloud Sync (`stdio`)
@@ -74,7 +74,7 @@ Run locally with zero-dependency `node:sqlite` (works offline) and optionally sy
 - [x] **v0.6.0 — Personal Vault MCP:** Tiered identity & career vault (`public`, `private`, `restricted`) with `AES-GCM` encryption and 3-minute human unlock links.
 - [x] **v0.7.0 — Universal Search & Markdown Export:** Cross-layer keyword search (`search_memory`) and `export_project_markdown`.
 - [x] **v0.8.0 — Account Console & Selective Export:** Dedicated settings shell with selective Markdown export and JSON backup/restore.
-- [x] **v0.9.0 — Member Auth, Multi-Key Management & Remote MCP:** Email/password accounts (`PBKDF2`), revocable multi-agent API keys, and 14-tool Streamable HTTP endpoint (`https://contexthalis.com`).
+- [x] **v0.9.0 — Member Auth, Multi-Key Management & Remote MCP:** Email/password accounts (`PBKDF2`), revocable multi-agent API keys, and 14-tool Streamable HTTP endpoint (`https://contexthalis.com/mcp`).
 
 ---
 
