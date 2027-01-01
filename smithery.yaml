@@ -1,0 +1,14 @@
+startCommand:
+  type: stdio
+  configSchema:
+    type: object
+    properties:
+      contexthalisApiKey:
+        type: string
+        description: Optional API key from https://contexthalis.com for cloud sync across agents.
+  commandFunction: |-
+    (config) => ({
+      command: "npx",
+      args: ["-y", "contexthalis-mcp"],
+      env: config.contexthalisApiKey ? { CONTEXTHALIS_API_KEY: config.contexthalisApiKey } : {}
+    })

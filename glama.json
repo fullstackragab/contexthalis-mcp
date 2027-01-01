@@ -1,4 +1,6 @@
 {
   "$schema": "https://glama.ai",
-  "maintainers": ["fullstackragab"]
+  "maintainers": [
+    "fullstackragab"
+  ]
 }
